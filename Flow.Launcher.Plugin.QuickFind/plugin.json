@@ -1,0 +1,15 @@
+{
+    "ID": "E1A3BCBA504D4C5CBC1F47C7B6A04B38",
+    "ActionKeyword": "qf",
+    "Name": "QuickFind",
+    "Description": "Search Windows with Everything or the Windows index",
+    "Author": "Florian Lerch",
+    "Version": "1.0.0",
+    "Language": "csharp",
+    "Website": "",
+    "IcoPath": "Images\\icon.png",
+    "ExecuteFileName": "Flow.Launcher.Plugin.QuickFind.dll",
+    "Settings": {
+        "ShowInSettings": true
+    }
+}

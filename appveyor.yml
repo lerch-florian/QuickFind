@@ -1,0 +1,17 @@
+version: 1.0.0.{build}
+image: Visual Studio 2022
+
+environment:
+    DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+    DOTNET_CLI_TELEMETRY_OPTOUT: 1
+
+build_script:
+- ps: dotnet publish -c Release -r win-x64 --no-self-contained Flow.Launcher.Plugin.QuickFind/Flow.Launcher.Plugin.QuickFind.csproj
+- ps: dotnet publish -c Release -r win-x64 --no-self-contained Flow.Launcher.Plugin.QuickFind.EverythingHelper/Flow.Launcher.Plugin.QuickFind.EverythingHelper.csproj
+- ps: Copy-Item -Path "Flow.Launcher.Plugin.QuickFind.EverythingHelper\bin\Release\win-x64\publish\*" -Destination "Flow.Launcher.Plugin.QuickFind\bin\Release\win-x64\publish" -Recurse -Force
+
+after_build:
+- ps: Compress-Archive -Path "Flow.Launcher.Plugin.QuickFind\bin\Release\win-x64\publish\*" -DestinationPath "Flow.Launcher.Plugin.QuickFind.zip"
+
+artifacts:
+    - path: 'Flow.Launcher.Plugin.QuickFind.zip'
