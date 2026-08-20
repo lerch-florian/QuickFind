@@ -21,12 +21,18 @@ internal static class EverythingSearch
 {
     private const string HelperExeName = "Flow.Launcher.Plugin.QuickFind.EverythingHelper.exe";
 
-    public static List<string> Search(IEnumerable<string> matchFileName, IEnumerable<string>? matchPath = null, string appendix = "")
+    public static List<string> Search(
+        IEnumerable<string> matchFileName,
+        IEnumerable<string>? matchPath = null,
+        string appendix = "",
+        string? matchFileNameEnd = null)
     {
         matchPath ??= Enumerable.Empty<string>();
 
         var everythingQuery = string.Join(" ", matchFileName) + " ";
-        everythingQuery += string.Join(" ", matchPath.Select(x => $"*{x}*\\|{x}"));
+        if (!string.IsNullOrEmpty(matchFileNameEnd))
+            everythingQuery += $"*{matchFileNameEnd} ";
+        everythingQuery += string.Join(" ", matchPath.Select(x => $"path:{x}"));
         everythingQuery += " " + appendix;
 
         var pluginDirectory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location)

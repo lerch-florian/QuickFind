@@ -13,7 +13,8 @@ internal static class WindowsIndexSearch
         IEnumerable<string> matchFileName,
         IEnumerable<string>? matchPath = null,
         IEnumerable<string>? matchContent = null,
-        string appendix = "")
+        string appendix = "",
+        string? matchFileNameEnd = null)
     {
         matchPath ??= Enumerable.Empty<string>();
         matchContent ??= Enumerable.Empty<string>();
@@ -23,12 +24,15 @@ internal static class WindowsIndexSearch
         var contents = matchContent.Where(x => x != "").Select(Escape).ToList();
 
         var fileNameQuery = string.Join(" AND ", fileNames.Select(x => $"System.FileName Like '%{x}%'"));
+        var fileNameEndQuery = string.IsNullOrEmpty(matchFileNameEnd)
+            ? ""
+            : $"System.FileName Like '%{Escape(matchFileNameEnd)}'";
         var filePathQuery = string.Join(" AND ", paths.Select(x => $"System.ItemPathDisplay Like '%{x}%'"));
         var fileContentQuery = string.Join(" AND ", contents.Select(x => $"CONTAINS('{x}')"));
 
         var fileQuery = string.Join(
             " AND ",
-            new[] { fileNameQuery, filePathQuery, fileContentQuery, appendix }.Where(x => !string.IsNullOrEmpty(x)));
+            new[] { fileNameQuery, fileNameEndQuery, filePathQuery, fileContentQuery, appendix }.Where(x => !string.IsNullOrEmpty(x)));
 
         var query =
             "SELECT Top 100 System.ItemPathDisplay, System.DateAccessed FROM SYSTEMINDEX WHERE "

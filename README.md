@@ -35,9 +35,15 @@ qf report.docx
 |---|---|
 | `qf <name>` | Search by filename |
 | `qf <path> <name>` | Search by filename within a path |
+| `qf <path>  <name1> <name2>` | Double space: everything after it must match the filename (incl. extension) itself, not the path |
+| `qf <name> ` | Trailing space: the filename (incl. extension) must end exactly with `<name>` |
 | `qf <path>\` | List contents of a folder |
 | `qf <name>>text` | Search filenames, filtering by file content |
 | `qf !<name>` | Exhaustive search (ignores the Everything exclusion filters) |
+
+By default, every chunk except the last is matched against the path (anywhere), and the last chunk is matched against the filename ("contains"). Two space-separated modifiers refine this, and both are ignored in the `>text` content-search suffix:
+- A **double space** switches every following chunk to filename-only matching (multiple chunks can now all be required to match the filename, instead of just the single last one).
+- A **single trailing space** turns the last filename chunk into an exact-end match — the filename must literally end with it — instead of a "contains" match. Combine it with the extension (e.g. `qf report.pdf `) to match only that exact file type at the end of the name.
 
 ## Settings
 
@@ -63,6 +69,26 @@ dotnet build Flow.Launcher.Plugin.QuickFind
 ```
 
 ## Troubleshooting
+
+### Path chunks (e.g. `qf <path> <name>`) don't narrow results by path
+
+Fixed — this was a real bug in `EverythingSearch.cs`, present since before the double-space/trailing-space syntax existed.
+
+**Symptom:** a query like `qf externprojects ps1` (path chunk + filename chunk) returned nothing, or ignored the path chunk entirely, even though matching files clearly existed.
+
+**Root cause:** `matchPath` tokens were turned into the Everything query term `*{x}*\|{x}` — a wildcard pattern OR'd with a bare fallback. Verified directly against a live Everything index: the wildcard half (`*{x}*\`) always matched **zero** items on its own, because as a full-match wildcard pattern it required the entire path to literally *end* with a backslash, which real file/folder paths never do. So path matching was silently running on the bare `|{x}` fallback alone — which is filename-scoped (Everything's default for a plain term), not path-scoped. A query only ever matched if a *single item's own filename* happened to contain every path chunk and the filename chunk together.
+
+**Fix:** replaced the wildcard hack with Everything's own `path:` modifier (`path:{x}`), which does a correct, working full-path substring match. No more custom wildcard trickery needed.
+
+### Trailing-space syntax (`qf <name> `) does nothing
+
+Fixed — this is a Flow Launcher platform behavior, not a plugin bug, and easy to rediscover if `Query.Search` is used naively.
+
+**Symptom:** a query ending in a single space (meant to trigger the exact-end filename match — see [Search syntax](#search-syntax)) behaved identically to the same query without the trailing space.
+
+**Root cause:** Flow Launcher trims trailing whitespace before exposing the query as `Query.Search` — confirmed directly in Flow Launcher's own source (`Flow.Launcher.Core/Plugin/QueryBuilder.cs`): `Search` is sliced from an already-trimmed `trimmedQuery` string, so a trailing space the user types never survives into it.
+
+**Fix:** `Main.cs`'s `GetSearchTextWithTrailingWhitespace` reads `Query.OriginalQuery` instead, which preserves exactly what the user typed, and strips the action keyword from the front itself (mirroring what `QueryBuilder` does) instead of trimming the end. `OriginalQuery` isn't declared on the `Flow.Launcher.Plugin` NuGet version this project compiles against (4.4.0) — the next version that adds it requires bumping the target framework to net9.0 — but it *is* present on the `Query` type the installed Flow Launcher app actually loads plugins with (confirmed by inspecting `Flow.Launcher.Plugin.dll` shipped with the app), so it's read via reflection, falling back to `Query.Search` if a future/older host doesn't have it at all.
 
 ### Everything engine returns no results, Windows Search engine still works
 
